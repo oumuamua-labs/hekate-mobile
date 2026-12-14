@@ -297,6 +297,8 @@ dependencies = [
 [[package]]
 name = "hekate-core"
 version = "0.40.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "82d83e5ee68f3bc70714823164a2da0ae8f4248fd1c6e37eb70c99e7c607060b"
 dependencies = [
  "hekate-crypto",
  "hekate-math",
@@ -309,6 +311,8 @@ dependencies = [
 [[package]]
 name = "hekate-crypto"
 version = "0.40.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "3e220afb3a3fa7fdefad56df7e15b21f534bd5745aed4479ae91037501d716ed"
 dependencies = [
  "blake3",
  "hekate-math",
@@ -330,6 +334,8 @@ dependencies = [
 [[package]]
 name = "hekate-program"
 version = "0.40.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "922f878adda3387cf4ee144c4026806881b20b8fca0869d743324aaf1fa81642"
 dependencies = [
  "hashbrown",
  "hekate-core",
@@ -341,6 +347,8 @@ dependencies = [
 [[package]]
 name = "hekate-prover-sys"
 version = "0.40.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "ba44b25fe3a702e6bbe29ddb8f4387f67416687a9c1be985a7d385c73e58a056"
 dependencies = [
  "base64",
  "ed25519-dalek",
@@ -362,6 +370,8 @@ dependencies = [
 [[package]]
 name = "hekate-sdk"
 version = "0.40.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "025ca2160b7f31424b907723efb0f98c8c09674f948b3d59afaafe4aea9dbc52"
 dependencies = [
  "flatbuffers",
  "hashbrown",
@@ -376,6 +386,8 @@ dependencies = [
 [[package]]
 name = "hekate-verifier"
 version = "0.40.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "a1ec1a903a33e5181d2e74389811afe2add6a8ac8a98f970dbb7d3d7321e4dc0"
 dependencies = [
  "hekate-core",
  "hekate-crypto",
@@ -984,23 +996,3 @@ dependencies = [
  "quote",
  "syn",
 ]
-
-[[patch.unused]]
-name = "hekate-gadgets"
-version = "0.40.0"
-
-[[patch.unused]]
-name = "hekate-keccak"
-version = "0.13.0"
-
-[[patch.unused]]
-name = "hekate-pqc"
-version = "0.14.0"
-
-[[patch.unused]]
-name = "hekate-rsa"
-version = "0.6.0"
-
-[[patch.unused]]
-name = "hekate-sha2"
-version = "0.6.0"
