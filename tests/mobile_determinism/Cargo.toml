@@ -2,7 +2,7 @@
 name = "mobile-determinism-harness"
 version = "0.1.0"
 edition = "2024"
-license = "AGPL-3.0-only"
+license = "MIT OR Apache-2.0"
 publish = false
 
 [[bin]]
@@ -10,13 +10,13 @@ name = "determinism-harness"
 path = "src/main.rs"
 
 [dependencies]
-hekate-prover-sys = { version = "=0.39.0", features = ["ct"] }
-hekate-core = "=0.39.0"
-hekate-program = "=0.39.0"
+hekate-prover-sys = { version = "=0.40.0", features = ["ct"] }
+hekate-core = "=0.40.0"
+hekate-program = "=0.40.0"
 hekate-math = "=0.13.0"
-hekate-sdk = "=0.39.0"
-hekate-verifier = "=0.39.0"
-hekate-crypto = "=0.39.0"
+hekate-sdk = "=0.40.0"
+hekate-verifier = "=0.40.0"
+hekate-crypto = "=0.40.0"
 
 [profile.release]
 opt-level = 3

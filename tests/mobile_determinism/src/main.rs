@@ -1,6 +1,6 @@
 // SPDX-FileCopyrightText: 2026 Andrei Kochergin <andrei@oumuamua.dev>
 // SPDX-FileCopyrightText: 2026 Oumuamua Labs <info@oumuamua.dev>
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT OR Apache-2.0
 
 use hekate_core::config::Config;
 use hekate_core::proofs::InnerProof;
@@ -85,6 +85,7 @@ fn verify(air: &CircuitProgram<F>, proof: &InnerProof<F>) -> Result<(), String> 
         &mut transcript,
         &Config::default(),
     )
+    .map(|_| ())
     .map_err(|e| format!("verify: {e}"))
 }
 
