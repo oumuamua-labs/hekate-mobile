@@ -1,6 +1,6 @@
 # Hekate Mobile
 
-[![License: AGPL-3.0-only](https://img.shields.io/badge/License-AGPL--3.0--only-blue.svg)](./LICENSE)
+[![License: MIT OR Apache-2.0](https://img.shields.io/badge/License-MIT_OR_Apache--2.0-blue.svg)](#license)
 
 *Copyright (c) 2026 Andrei Kochergin and Oumuamua Labs.*
 
@@ -12,9 +12,9 @@ commands turn that crate into two xcframeworks and an `.aar` with the Hekate pro
 Swift and Kotlin guides: [oumuamua.dev/mobile](https://oumuamua.dev/mobile). The proof system:
 [Hekate](https://github.com/oumuamua-labs/hekate).
 
-> [!IMPORTANT]  
-> Hekate's open code is AGPL-3.0; its signed prover ships as free binaries for macOS (Apple Silicon),
-> Linux (ARM64, glibc), iOS (ARM64, device and simulator), and Android (ARM64).
+> [!IMPORTANT]
+> `hekate-mobile` is MIT OR Apache-2.0. Hekate, the proving engine inside your app, is AGPL-3.0 or commercial,
+> and its license travels with the app.
 > Experiments, research, personal projects and products released under the AGPL are free.
 > A commercial license lets you ship closed-source products, or open-source products under a license of your
 > choice, such as MIT or Apache-2.0.
@@ -27,17 +27,17 @@ On-device proving, measured on real phones. These are proofs from the example ap
 
 | Proof                                | Phone                         |  Prove | Verify |         Proof size | Peak memory |
 |:-------------------------------------|:------------------------------|-------:|-------:|-------------------:|------------:|
-| ML-DSA-65, key in the Secure Enclave | iPhone 14 Pro Max, iOS 27.2.1 | 1.05 s |  25 ms | 1,454 to 1,471 KiB |     180 MiB |
-| RSA-2048 PKCS#1 v1.5                 | iPhone 14 Pro Max, iOS 27.2.1 | 732 ms |  23 ms |          1,829 KiB |     262 MiB |
-| Keccak-256 of a 1 KiB message        | iPhone 14 Pro Max, iOS 27.2.1 |  74 ms | 8.8 ms |     614 to 623 KiB |      71 MiB |
-| Keccak-256 of a 174 KiB message      | iPhone 14 Pro Max, iOS 27.2.1 | 1.03 s |  11 ms |   999 to 1,000 KiB |     130 MiB |
-| Keccak-256 of a 5.44 MiB message     | iPhone 14 Pro Max, iOS 27.2.1 | 34.0 s |  14 ms | 1,321 to 1,329 KiB |   2,019 MiB |
-| SHA-256 of a 1 KiB message           | iPhone 14 Pro Max, iOS 27.2.1 |  90 ms | 9.2 ms |     709 to 715 KiB |      70 MiB |
-| SHA-256 of a 127.9 KiB message       | iPhone 14 Pro Max, iOS 27.2.1 | 1.04 s |  12 ms | 1,047 to 1,063 KiB |     131 MiB |
+| ML-DSA-65, key in the Secure Enclave | iPhone 14 Pro Max, iOS 27.2.1 | 676 ms |  21 ms | 1,036 to 1,046 KiB |     148 MiB |
+| RSA-2048 PKCS#1 v1.5                 | iPhone 14 Pro Max, iOS 27.2.1 | 491 ms |  17 ms | 1,133 to 1,138 KiB |     263 MiB |
+| Keccak-256 of a 1 KiB message        | iPhone 14 Pro Max, iOS 27.2.1 |  42 ms | 6.9 ms |     436 to 440 KiB |      53 MiB |
+| Keccak-256 of a 174 KiB message      | iPhone 14 Pro Max, iOS 27.2.1 | 496 ms | 8.3 ms |     802 to 815 KiB |     112 MiB |
+| Keccak-256 of a 5.44 MiB message     | iPhone 14 Pro Max, iOS 27.2.1 | 16.3 s |  10 ms | 1,132 to 1,134 KiB |   2,097 MiB |
+| SHA-256 of a 1 KiB message           | iPhone 14 Pro Max, iOS 27.2.1 |  55 ms | 7.5 ms |     511 to 514 KiB |      61 MiB |
+| SHA-256 of a 127.9 KiB message       | iPhone 14 Pro Max, iOS 27.2.1 | 568 ms | 9.1 ms |     857 to 865 KiB |     126 MiB |
 
-Each figure is the best of three proofs with the signed `ct` prover 0.17.0 (`hekate-prover-sys` 0.39.0) and hekate
-0.39.0, on battery. The apps in [examples/](examples/README.md) reported these numbers. That README says what each
-row of the report means and how to run the apps on your own phone.
+Each figure is the best of three proofs at code rate 1/2 with the signed `ct` prover 0.18.0 (`hekate-prover-sys`
+0.40.0) and hekate 0.40.0, on battery. The apps in [examples/](examples/README.md) reported these numbers. That
+README says what each row of the report means and how to run the apps on your own phone.
 
 ---
 
@@ -192,10 +192,6 @@ a Hekate proof gives today and the checks that stay with you. Report a vulnerabi
 
 ## License
 
-AGPL-3.0-only. See [LICENSE](LICENSE) and [NOTICE](NOTICE).
-
-Linking against the proprietary prover shared library is covered by the
-[prover linking exception](LICENSE-EXCEPTION), an additional permission under AGPL section 7.
-
-Commercial licenses are available from Oumuamua Labs <info@oumuamua.dev>. The Free, Pro and Enterprise tiers
-are compared at [oumuamua.dev/hekate/pricing](https://oumuamua.dev/hekate/pricing).
+Licensed under either of Apache License, Version 2.0 [LICENSE-APACHE](LICENSE-APACHE) or MIT license
+[LICENSE-MIT](LICENSE-MIT) at your option. Contributions are taken under the same terms;
+see [CONTRIBUTING](CONTRIBUTING.md).
