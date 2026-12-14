@@ -1,6 +1,6 @@
 // SPDX-FileCopyrightText: 2026 Andrei Kochergin <andrei@oumuamua.dev>
 // SPDX-FileCopyrightText: 2026 Oumuamua Labs <info@oumuamua.dev>
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT OR Apache-2.0
 
 import Foundation
 
@@ -30,6 +30,7 @@ struct Report: Sendable {
         [
             Row(label: "Statement", value: statement.title),
             Row(label: "Input", value: inputSize?.label ?? "a 32-byte challenge"),
+            Row(label: "Code rate", value: measurement.samples.first?.codeRate.label ?? "none"),
             Row(label: "Witness", value: milliseconds(\.witness)),
             Row(label: "Prove", value: milliseconds(\.prove)),
             Row(label: "Whole call", value: milliseconds(\.wholeCall)),

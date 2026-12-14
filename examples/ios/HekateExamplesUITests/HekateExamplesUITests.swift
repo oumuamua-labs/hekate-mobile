@@ -1,6 +1,6 @@
 // SPDX-FileCopyrightText: 2026 Andrei Kochergin <andrei@oumuamua.dev>
 // SPDX-FileCopyrightText: 2026 Oumuamua Labs <info@oumuamua.dev>
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT OR Apache-2.0
 
 import XCTest
 
@@ -9,7 +9,7 @@ final class HekateExamplesUITests: XCTestCase {
         let app = XCUIApplication()
         app.launch()
 
-        runAndExpectThreeVerifiedProofs(app, attachmentPrefix: "rsa")
+        runAndExpectThreeVerifiedProofs(app, codeRate: "1/2", attachmentPrefix: "rsa")
     }
 
     func testMlDsaSignatureMadeOnDeviceProvesAndVerifies() throws {
@@ -24,7 +24,7 @@ final class HekateExamplesUITests: XCTestCase {
             throw XCTSkip(unavailable.label)
         }
 
-        runAndExpectThreeVerifiedProofs(app, attachmentPrefix: "ml-dsa")
+        runAndExpectThreeVerifiedProofs(app, codeRate: "1/2", attachmentPrefix: "ml-dsa")
     }
 
     func testKeccakPreimageProvesAndVerifies() {
@@ -33,16 +33,18 @@ final class HekateExamplesUITests: XCTestCase {
 
         app.segmentedControls["statement"].buttons["Keccak-256"].tap()
 
-        runAndExpectThreeVerifiedProofs(app, attachmentPrefix: "keccak")
+        runAndExpectThreeVerifiedProofs(app, codeRate: "1/2", attachmentPrefix: "keccak")
     }
 
-    func testSha256PreimageProvesAndVerifies() {
+    func testSha256PreimageAtChosenRateProvesAndVerifies() {
         let app = XCUIApplication()
         app.launch()
 
         app.segmentedControls["statement"].buttons["SHA-256"].tap()
+        app.buttons["code-rate"].tap()
+        app.buttons["1/8"].tap()
 
-        runAndExpectThreeVerifiedProofs(app, attachmentPrefix: "sha256")
+        runAndExpectThreeVerifiedProofs(app, codeRate: "1/8", attachmentPrefix: "sha256")
     }
 
     func testCancelStopsRunningProof() {
@@ -60,7 +62,11 @@ final class HekateExamplesUITests: XCTestCase {
         keep(XCTAttachment(screenshot: app.screenshot()), as: "cancelled")
     }
 
-    private func runAndExpectThreeVerifiedProofs(_ app: XCUIApplication, attachmentPrefix: String) {
+    private func runAndExpectThreeVerifiedProofs(
+        _ app: XCUIApplication,
+        codeRate: String,
+        attachmentPrefix: String
+    ) {
         app.buttons["run"].tap()
 
         let verdict = app.staticTexts["verdict"]
@@ -71,6 +77,10 @@ final class HekateExamplesUITests: XCTestCase {
         }
 
         XCTAssertEqual(verdict.label, "3 of 3 proofs verified")
+        XCTAssertTrue(
+            app.staticTexts["Code rate, \(codeRate)"].exists,
+            "the report does not name code rate \(codeRate)"
+        )
 
         keep(XCTAttachment(screenshot: app.screenshot()), as: "\(attachmentPrefix)-measurements")
 

@@ -1,7 +1,8 @@
 // SPDX-FileCopyrightText: 2026 Andrei Kochergin <andrei@oumuamua.dev>
 // SPDX-FileCopyrightText: 2026 Oumuamua Labs <info@oumuamua.dev>
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT OR Apache-2.0
 
+use hekate_core::config::CodeRate;
 use hekate_core::errors;
 use hekate_core::trace::{ColumnTrace, TraceBuilder};
 use hekate_keccak::shake256;
@@ -43,6 +44,7 @@ pub struct MlDsaInputs {
     pub public_key: Vec<u8>,
     pub message: Vec<u8>,
     pub signature: Vec<u8>,
+    pub code_rate: CodeRate,
 }
 
 struct Statement {
@@ -68,9 +70,10 @@ pub fn verify_mldsa(
     proof_bytes: Vec<u8>,
     message: Vec<u8>,
     key_hash: Vec<u8>,
+    code_rate: CodeRate,
 ) -> Result<Duration, VerifyError> {
     guard(VerifyError::Panic, || {
-        verify(&program_id, &proof_bytes, &message, &key_hash)
+        verify(&program_id, &proof_bytes, &message, &key_hash, code_rate)
     })
 }
 
@@ -225,6 +228,7 @@ fn prove(inputs: MlDsaInputs, cancel: Option<&CancelToken>) -> Result<Proof, Pro
         &statement.instance(&m_prime, &key_hash),
         &ProgramWitness::new(host).with_chiplets(traced.traces),
         witness_time,
+        inputs.code_rate,
         cancel,
     )
 }
@@ -234,6 +238,7 @@ fn verify(
     proof_bytes: &[u8],
     message: &[u8],
     key_hash: &[u8],
+    code_rate: CodeRate,
 ) -> Result<Duration, VerifyError> {
     let m_prime = m_prime(message).map_err(VerifyError::InvalidInput)?;
 
@@ -253,6 +258,7 @@ fn verify(
         &statement.program,
         &statement.instance(&m_prime, key_hash),
         proof_bytes,
+        code_rate,
     )
 }
 
@@ -291,6 +297,7 @@ fn le_words(bytes: &[u8]) -> impl Iterator<Item = u32> + '_ {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::code_rates;
     use ml_dsa::{B32, MlDsa65, SigningKey};
 
     const MESSAGE: &[u8; MESSAGE_BYTES] = b"hekate-mobile ML-DSA test vector";
@@ -311,6 +318,7 @@ mod tests {
             public_key: expanded.verifying_key().encode().to_vec(),
             message: message.to_vec(),
             signature: signature.encode().to_vec(),
+            code_rate: CodeRate::Half,
         }
     }
 
@@ -336,18 +344,28 @@ mod tests {
 
     #[test]
     fn external_interface_signature_proves_and_verifies() {
-        let inputs = signed(MESSAGE, b"");
-        let key_hash = mldsa_key_hash(inputs.public_key.clone());
+        for code_rate in code_rates() {
+            let inputs = MlDsaInputs {
+                code_rate,
+                ..signed(MESSAGE, b"")
+            };
 
-        let proof = prove_mldsa(inputs, None).expect("an honest signature proves");
+            let key_hash = mldsa_key_hash(inputs.public_key.clone());
 
-        verify_mldsa(
-            proof.program_id,
-            proof.proof_bytes,
-            MESSAGE.to_vec(),
-            key_hash,
-        )
-        .expect("an honest proof verifies");
+            let proof = prove_mldsa(inputs, None)
+                .unwrap_or_else(|e| panic!("{code_rate:?} does not prove: {e}"));
+
+            assert_eq!(proof.code_rate, code_rate, "the proof names another rate");
+
+            verify_mldsa(
+                proof.program_id,
+                proof.proof_bytes,
+                MESSAGE.to_vec(),
+                key_hash,
+                code_rate,
+            )
+            .unwrap_or_else(|e| panic!("{code_rate:?} does not verify: {e}"));
+        }
     }
 
     #[test]
@@ -409,6 +427,7 @@ mod tests {
             proof.proof_bytes.clone(),
             other_message,
             key_hash.clone(),
+            CodeRate::Half,
         )
         .expect_err("the proof is bound to its message");
 
@@ -422,8 +441,28 @@ mod tests {
             proof.proof_bytes,
             MESSAGE.to_vec(),
             other_key_hash,
+            CodeRate::Half,
         )
         .expect_err("the proof is bound to its key hash");
+
+        assert!(matches!(err, VerifyError::Rejected(_)), "{err}");
+    }
+
+    #[test]
+    fn proof_is_rejected_at_another_code_rate() {
+        let inputs = signed(MESSAGE, b"");
+        let key_hash = mldsa_key_hash(inputs.public_key.clone());
+
+        let proof = prove_mldsa(inputs, None).expect("an honest signature proves");
+
+        let err = verify_mldsa(
+            proof.program_id,
+            proof.proof_bytes,
+            MESSAGE.to_vec(),
+            key_hash,
+            CodeRate::Eighth,
+        )
+        .expect_err("the proof is bound to its code rate");
 
         assert!(matches!(err, VerifyError::Rejected(_)), "{err}");
     }
@@ -442,6 +481,7 @@ mod tests {
             proof.proof_bytes,
             MESSAGE.to_vec(),
             key_hash,
+            CodeRate::Half,
         )
         .expect("the proof of a CryptoKit signature verifies");
     }

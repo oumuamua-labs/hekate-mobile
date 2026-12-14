@@ -1,7 +1,8 @@
 // SPDX-FileCopyrightText: 2026 Andrei Kochergin <andrei@oumuamua.dev>
 // SPDX-FileCopyrightText: 2026 Oumuamua Labs <info@oumuamua.dev>
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT OR Apache-2.0
 
+use hekate_core::config::CodeRate;
 use hekate_core::errors;
 use hekate_core::trace::{ColumnTrace, ColumnType, TraceBuilder};
 use hekate_math::{Bit, TowerField};
@@ -15,8 +16,8 @@ use std::time::{Duration, Instant};
 use zeroize::Zeroizing;
 
 use crate::{
-    CancelToken, F, MIN_NUM_VARS, Proof, ProveError, VerifyError, ensure_not_cancelled, guard,
-    run_prover, run_verifier,
+    CancelToken, F, MIN_NUM_VARS, MessageInputs, Proof, ProveError, VerifyError,
+    ensure_not_cancelled, guard, run_prover, run_verifier,
 };
 
 const TRANSCRIPT_LABEL: &[u8] = b"hekate-mobile-example-sha256-v1";
@@ -73,10 +74,10 @@ impl Statement {
 
 #[uniffi::export]
 pub fn prove_sha256(
-    message: Vec<u8>,
+    inputs: MessageInputs,
     cancel: Option<Arc<CancelToken>>,
 ) -> Result<Proof, ProveError> {
-    guard(ProveError::Panic, || prove(message, cancel.as_deref()))
+    guard(ProveError::Panic, || prove(inputs, cancel.as_deref()))
 }
 
 #[uniffi::export]
@@ -85,9 +86,10 @@ pub fn verify_sha256(
     proof_bytes: Vec<u8>,
     digest: Vec<u8>,
     message_bytes: u64,
+    code_rate: CodeRate,
 ) -> Result<Duration, VerifyError> {
     guard(VerifyError::Panic, || {
-        verify(&program_id, &proof_bytes, &digest, message_bytes)
+        verify(&program_id, &proof_bytes, &digest, message_bytes, code_rate)
     })
 }
 
@@ -101,10 +103,10 @@ pub fn sha256_capacity(log_rows: u8) -> u64 {
         .map_or(0, |bytes| bytes as u64)
 }
 
-fn prove(message: Vec<u8>, cancel: Option<&CancelToken>) -> Result<Proof, ProveError> {
+fn prove(inputs: MessageInputs, cancel: Option<&CancelToken>) -> Result<Proof, ProveError> {
     ensure_not_cancelled(cancel)?;
 
-    let message = Zeroizing::new(message);
+    let message = Zeroizing::new(inputs.message);
     let statement = Statement::new(message.len()).map_err(ProveError::InvalidInput)?;
 
     let witness_start = Instant::now();
@@ -121,6 +123,7 @@ fn prove(message: Vec<u8>, cancel: Option<&CancelToken>) -> Result<Proof, ProveE
         &statement.instance(digest_words(&calls)),
         &ProgramWitness::new(trace),
         witness_time,
+        inputs.code_rate,
         cancel,
     )
 }
@@ -130,6 +133,7 @@ fn verify(
     proof_bytes: &[u8],
     digest: &[u8],
     message_bytes: u64,
+    code_rate: CodeRate,
 ) -> Result<Duration, VerifyError> {
     let digest: &[u8; DIGEST_BYTES] = digest.try_into().map_err(|_| {
         VerifyError::InvalidInput(format!(
@@ -157,6 +161,7 @@ fn verify(
         &statement.program,
         &statement.instance(words),
         proof_bytes,
+        code_rate,
     )
 }
 
@@ -308,10 +313,18 @@ fn padding_block(message_len: usize) -> [u32; BLOCK_WORDS] {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::code_rates;
     use hekate_sha2::digest_bytes;
 
     fn message(len: usize) -> Vec<u8> {
         (0..len).map(|i| (i % 251) as u8).collect()
+    }
+
+    fn inputs(message: Vec<u8>) -> MessageInputs {
+        MessageInputs {
+            message,
+            code_rate: CodeRate::Half,
+        }
     }
 
     fn digest(message: &[u8]) -> Vec<u8> {
@@ -331,16 +344,47 @@ mod tests {
 
     #[test]
     fn two_and_three_block_messages_prove_and_verify() {
-        for len in [128, 192] {
-            let message = message(len);
-            let digest = digest(&message);
+        for code_rate in code_rates() {
+            for len in [128, 192] {
+                let message = message(len);
+                let digest = digest(&message);
 
-            let proof = prove_sha256(message, None)
-                .unwrap_or_else(|e| panic!("{len} bytes do not prove: {e}"));
+                let inputs = MessageInputs { message, code_rate };
 
-            verify_sha256(proof.program_id, proof.proof_bytes, digest, len as u64)
-                .unwrap_or_else(|e| panic!("{len} bytes do not verify: {e}"));
+                let proof = prove_sha256(inputs, None)
+                    .unwrap_or_else(|e| panic!("{len} bytes at {code_rate:?} do not prove: {e}"));
+
+                assert_eq!(proof.code_rate, code_rate, "the proof names another rate");
+
+                verify_sha256(
+                    proof.program_id,
+                    proof.proof_bytes,
+                    digest,
+                    len as u64,
+                    code_rate,
+                )
+                .unwrap_or_else(|e| panic!("{len} bytes at {code_rate:?} do not verify: {e}"));
+            }
         }
+    }
+
+    #[test]
+    fn proof_is_rejected_at_another_code_rate() {
+        let message = message(128);
+        let digest = digest(&message);
+
+        let proof = prove_sha256(inputs(message), None).expect("an honest message proves");
+
+        let err = verify_sha256(
+            proof.program_id,
+            proof.proof_bytes,
+            digest,
+            128,
+            CodeRate::Eighth,
+        )
+        .expect_err("the proof is bound to its code rate");
+
+        assert!(matches!(err, VerifyError::Rejected(_)), "{err}");
     }
 
     #[test]
@@ -350,10 +394,16 @@ mod tests {
         let mut digest = digest(&message);
         digest[0] ^= 1;
 
-        let proof = prove_sha256(message, None).expect("an honest message proves");
+        let proof = prove_sha256(inputs(message), None).expect("an honest message proves");
 
-        let err = verify_sha256(proof.program_id, proof.proof_bytes, digest, 128)
-            .expect_err("the proof is bound to its digest");
+        let err = verify_sha256(
+            proof.program_id,
+            proof.proof_bytes,
+            digest,
+            128,
+            CodeRate::Half,
+        )
+        .expect_err("the proof is bound to its digest");
 
         assert!(matches!(err, VerifyError::Rejected(_)), "{err}");
     }
@@ -363,17 +413,23 @@ mod tests {
         let message = message(128);
         let digest = digest(&message);
 
-        let proof = prove_sha256(message, None).expect("an honest message proves");
+        let proof = prove_sha256(inputs(message), None).expect("an honest message proves");
 
-        let err = verify_sha256(proof.program_id, proof.proof_bytes, digest, 256)
-            .expect_err("the proof is bound to its message length");
+        let err = verify_sha256(
+            proof.program_id,
+            proof.proof_bytes,
+            digest,
+            256,
+            CodeRate::Half,
+        )
+        .expect_err("the proof is bound to its message length");
 
         assert!(matches!(err, VerifyError::Rejected(_)), "{err}");
     }
 
     #[test]
     fn message_off_block_grid_is_refused() {
-        let err = match prove_sha256(message(100), None) {
+        let err = match prove_sha256(inputs(message(100)), None) {
             Ok(_) => panic!("the prover returned a proof"),
             Err(e) => e,
         };

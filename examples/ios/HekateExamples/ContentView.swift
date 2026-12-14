@@ -1,6 +1,6 @@
 // SPDX-FileCopyrightText: 2026 Andrei Kochergin <andrei@oumuamua.dev>
 // SPDX-FileCopyrightText: 2026 Oumuamua Labs <info@oumuamua.dev>
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT OR Apache-2.0
 
 import SwiftUI
 
@@ -36,6 +36,14 @@ struct ContentView: View {
                 }
 
                 Section {
+                    Picker("Code rate", selection: $model.codeRate) {
+                        ForEach(CodeRate.all, id: \.self) { codeRate in
+                            Text(codeRate.label).tag(codeRate)
+                        }
+                    }
+                    .accessibilityIdentifier("code-rate")
+                    .disabled(model.isRunning)
+
                     controls
                 }
 

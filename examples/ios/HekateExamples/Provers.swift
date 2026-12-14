@@ -1,6 +1,6 @@
 // SPDX-FileCopyrightText: 2026 Andrei Kochergin <andrei@oumuamua.dev>
 // SPDX-FileCopyrightText: 2026 Oumuamua Labs <info@oumuamua.dev>
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT OR Apache-2.0
 
 import Foundation
 import Hekate
@@ -32,8 +32,8 @@ enum KeccakProver: HekateProver {
         CancelToken()
     }
 
-    static func prove(inputs: Data, cancel: CancelToken) throws -> Proof {
-        try proveKeccak(message: inputs, cancel: cancel)
+    static func prove(inputs: MessageInputs, cancel: CancelToken) throws -> Proof {
+        try proveKeccak(inputs: inputs, cancel: cancel)
     }
 }
 
@@ -42,7 +42,7 @@ enum Sha256Prover: HekateProver {
         CancelToken()
     }
 
-    static func prove(inputs: Data, cancel: CancelToken) throws -> Proof {
-        try proveSha256(message: inputs, cancel: cancel)
+    static func prove(inputs: MessageInputs, cancel: CancelToken) throws -> Proof {
+        try proveSha256(inputs: inputs, cancel: cancel)
     }
 }

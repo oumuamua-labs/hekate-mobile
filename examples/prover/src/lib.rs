@@ -1,13 +1,13 @@
 // SPDX-FileCopyrightText: 2026 Andrei Kochergin <andrei@oumuamua.dev>
 // SPDX-FileCopyrightText: 2026 Oumuamua Labs <info@oumuamua.dev>
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT OR Apache-2.0
 
 mod keccak;
 mod mldsa;
 mod rsa;
 mod sha256;
 
-use hekate_core::config::Config;
+use hekate_core::config::{CodeRate, Config};
 use hekate_crypto::DefaultHasher;
 use hekate_crypto::transcript::Transcript;
 use hekate_math::Block256;
@@ -40,10 +40,24 @@ compile_error!(
      Cargo ignores that file's rustflags when RUSTFLAGS is set: add the feature there."
 );
 
+#[uniffi::remote(Enum)]
+#[repr(u32)]
+pub enum CodeRate {
+    Half = 1,
+    Quarter = 2,
+    Eighth = 3,
+}
+
 #[derive(uniffi::Object)]
 pub struct CancelToken {
     inner: ProverCancelToken,
     requested: AtomicBool,
+}
+
+#[derive(uniffi::Record)]
+pub struct MessageInputs {
+    pub message: Vec<u8>,
+    pub code_rate: CodeRate,
 }
 
 #[derive(uniffi::Record)]
@@ -58,6 +72,7 @@ pub struct Proof {
     pub proof_bytes: Vec<u8>,
     pub witness_time: Duration,
     pub prove_time: Duration,
+    pub code_rate: CodeRate,
 }
 
 #[derive(Debug, Error, uniffi::Error)]
@@ -124,6 +139,13 @@ pub fn prover_build() -> ProverBuild {
     }
 }
 
+#[uniffi::export]
+pub fn code_rates() -> Vec<CodeRate> {
+    (1..)
+        .map_while(|log_inv_rate| CodeRate::try_from(log_inv_rate).ok())
+        .collect()
+}
+
 fn guard<T, E>(on_panic: fn(String) -> E, f: impl FnOnce() -> Result<T, E>) -> Result<T, E> {
     match catch_unwind(AssertUnwindSafe(f)) {
         Ok(r) => r,
@@ -144,6 +166,7 @@ fn run_prover<P: Program<F>>(
     instance: &ProgramInstance<F>,
     witness: &ProgramWitness<F>,
     witness_time: Duration,
+    code_rate: CodeRate,
     cancel: Option<&CancelToken>,
 ) -> Result<Proof, ProveError> {
     ensure_not_cancelled(cancel)?;
@@ -161,7 +184,7 @@ fn run_prover<P: Program<F>>(
         program,
         instance,
         witness,
-        &Config::default(),
+        &Config::prod_at(code_rate),
         *seed,
         cancel.map(|token| &token.inner),
     )
@@ -174,6 +197,7 @@ fn run_prover<P: Program<F>>(
         proof_bytes: hekate_sdk::serialize_proof_bytes(&proof),
         witness_time,
         prove_time,
+        code_rate,
     })
 }
 
@@ -183,6 +207,7 @@ fn run_verifier<P: Program<F> + Sync>(
     program: &P,
     instance: &ProgramInstance<F>,
     proof_bytes: &[u8],
+    code_rate: CodeRate,
 ) -> Result<Duration, VerifyError> {
     let id = decode_program_id(program_id)?;
 
@@ -199,13 +224,13 @@ fn run_verifier<P: Program<F> + Sync>(
         instance,
         &proof,
         &mut transcript,
-        &Config::default(),
+        &Config::prod_at(code_rate),
     );
 
     let verify_time = verify_start.elapsed();
 
     match verdict {
-        Ok(()) => Ok(verify_time),
+        Ok(_) => Ok(verify_time),
         Err(e) => Err(VerifyError::Rejected(e.to_string())),
     }
 }
@@ -266,6 +291,14 @@ fn panic_message(payload: Box<dyn Any + Send>) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn code_rates_are_rates_hekate_decodes() {
+        assert_eq!(
+            code_rates(),
+            [CodeRate::Half, CodeRate::Quarter, CodeRate::Eighth]
+        );
+    }
 
     #[test]
     fn malformed_program_id_is_refused() {

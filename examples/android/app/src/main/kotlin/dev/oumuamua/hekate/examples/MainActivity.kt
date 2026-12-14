@@ -1,6 +1,6 @@
 // SPDX-FileCopyrightText: 2026 Andrei Kochergin <andrei@oumuamua.dev>
 // SPDX-FileCopyrightText: 2026 Oumuamua Labs <info@oumuamua.dev>
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT OR Apache-2.0
 
 package dev.oumuamua.hekate.examples
 
@@ -19,6 +19,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.MainScope
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
+import uniffi.example_prover.CodeRate
 import uniffi.example_prover.proverBuild
 
 class MainActivity : Activity() {
@@ -27,10 +28,12 @@ class MainActivity : Activity() {
     private var statement = Statement.RSA
     private var sizes: List<InputSize> = emptyList()
     private var inputSize: InputSize? = null
+    private var codeRate = CodeRate.HALF
     private var job: Job? = null
 
     private lateinit var statements: RadioGroup
     private lateinit var inputSizes: Spinner
+    private lateinit var codeRates: Spinner
     private lateinit var claim: TextView
     private lateinit var run: Button
     private lateinit var cancel: Button
@@ -44,6 +47,7 @@ class MainActivity : Activity() {
 
         statements = findViewById(R.id.statement)
         inputSizes = findViewById(R.id.input_size)
+        codeRates = findViewById(R.id.code_rate)
         claim = findViewById(R.id.claim)
         run = findViewById(R.id.run)
         cancel = findViewById(R.id.cancel)
@@ -70,6 +74,20 @@ class MainActivity : Activity() {
             override fun onNothingSelected(parent: AdapterView<*>?) {
                 inputSize = null
             }
+        }
+
+        codeRates.adapter = ArrayAdapter(
+            this,
+            android.R.layout.simple_spinner_dropdown_item,
+            CodeRate.entries.map(CodeRate::label),
+        )
+
+        codeRates.onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
+            override fun onItemSelected(parent: AdapterView<*>?, view: View?, position: Int, id: Long) {
+                codeRate = CodeRate.entries[position]
+            }
+
+            override fun onNothingSelected(parent: AdapterView<*>?) {}
         }
 
         run.setOnClickListener { start() }
@@ -107,6 +125,7 @@ class MainActivity : Activity() {
     private fun start() {
         val statement = statement
         val inputSize = inputSize
+        val codeRate = codeRate
 
         showRunning(true)
         status.text = "Preparing"
@@ -115,7 +134,7 @@ class MainActivity : Activity() {
 
         job = scope.launch {
             try {
-                val result = measure(statement, inputSize)
+                val result = measure(statement, inputSize, codeRate)
 
                 status.text = result.verdict
                 report.text = result.text
@@ -134,11 +153,11 @@ class MainActivity : Activity() {
         }
     }
 
-    private suspend fun measure(statement: Statement, inputSize: InputSize?): Report {
+    private suspend fun measure(statement: Statement, inputSize: InputSize?, codeRate: CodeRate): Report {
         val before = DeviceConditions.current(this)
         val memoryBefore = Memory.read()
 
-        val measurement = Benchmark.measure(statement, inputSize) { run ->
+        val measurement = Benchmark.measure(statement, inputSize, codeRate) { run ->
             status.text = "Proof $run of ${Benchmark.RUNS}"
         }
 
@@ -159,6 +178,7 @@ class MainActivity : Activity() {
         run.visibility = if (running) View.GONE else View.VISIBLE
         cancel.visibility = if (running) View.VISIBLE else View.GONE
         inputSizes.isEnabled = !running
+        codeRates.isEnabled = !running
 
         for (index in 0 until statements.childCount) {
             statements.getChildAt(index).isEnabled = !running

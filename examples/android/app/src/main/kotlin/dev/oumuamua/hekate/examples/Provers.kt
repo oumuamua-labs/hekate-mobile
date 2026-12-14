@@ -1,11 +1,12 @@
 // SPDX-FileCopyrightText: 2026 Andrei Kochergin <andrei@oumuamua.dev>
 // SPDX-FileCopyrightText: 2026 Oumuamua Labs <info@oumuamua.dev>
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT OR Apache-2.0
 
 package dev.oumuamua.hekate.examples
 
 import dev.oumuamua.hekate.CancelToken
 import dev.oumuamua.hekate.HekateProver
+import uniffi.example_prover.MessageInputs
 import uniffi.example_prover.MlDsaInputs
 import uniffi.example_prover.Proof
 import uniffi.example_prover.RsaInputs
@@ -36,16 +37,16 @@ object MlDsaProver : HekateProver<MlDsaInputs, Proof, ProverToken> {
         proveMldsa(inputs, cancel.generated)
 }
 
-object KeccakProver : HekateProver<ByteArray, Proof, ProverToken> {
+object KeccakProver : HekateProver<MessageInputs, Proof, ProverToken> {
     override fun makeCancelToken() = ProverToken()
 
-    override fun prove(inputs: ByteArray, cancel: ProverToken): Proof =
+    override fun prove(inputs: MessageInputs, cancel: ProverToken): Proof =
         proveKeccak(inputs, cancel.generated)
 }
 
-object Sha256Prover : HekateProver<ByteArray, Proof, ProverToken> {
+object Sha256Prover : HekateProver<MessageInputs, Proof, ProverToken> {
     override fun makeCancelToken() = ProverToken()
 
-    override fun prove(inputs: ByteArray, cancel: ProverToken): Proof =
+    override fun prove(inputs: MessageInputs, cancel: ProverToken): Proof =
         proveSha256(inputs, cancel.generated)
 }

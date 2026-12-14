@@ -1,12 +1,13 @@
 // SPDX-FileCopyrightText: 2026 Andrei Kochergin <andrei@oumuamua.dev>
 // SPDX-FileCopyrightText: 2026 Oumuamua Labs <info@oumuamua.dev>
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT OR Apache-2.0
 
 import Foundation
 import Hekate
 
 struct Sample: Sendable {
     let programId: String
+    let codeRate: CodeRate
     let proofBytes: Int
     let witness: TimeInterval
     let prove: TimeInterval
@@ -27,21 +28,24 @@ enum Benchmark {
     static func measure(
         _ statement: Statement,
         inputSize: InputSize?,
+        codeRate: CodeRate,
         onRun: @MainActor @Sendable (Int) -> Void
     ) async throws -> Measurement {
         switch (statement, inputSize) {
         case (.keccak, let size?):
-            return try await measure(with: KeccakSession(messageBytes: size.bytes), onRun: onRun)
+            let session = KeccakSession(messageBytes: size.bytes, codeRate: codeRate)
+            return try await measure(with: session, onRun: onRun)
         case (.sha256, let size?):
-            return try await measure(with: Sha256Session(messageBytes: size.bytes), onRun: onRun)
+            let session = Sha256Session(messageBytes: size.bytes, codeRate: codeRate)
+            return try await measure(with: session, onRun: onRun)
         case (.keccak, nil), (.sha256, nil):
             throw StatementUnavailable(reason: "Choose an input size for \(statement.rawValue).")
         case (.rsa, _):
-            return try await measure(with: RsaSession(), onRun: onRun)
+            return try await measure(with: RsaSession(codeRate: codeRate), onRun: onRun)
         case (.mlDsa, _):
             #if compiler(>=6.2)
             if #available(iOS 26.0, *) {
-                return try await measure(with: MlDsaSession(), onRun: onRun)
+                return try await measure(with: MlDsaSession(codeRate: codeRate), onRun: onRun)
             }
             #endif
 
@@ -72,6 +76,7 @@ enum Benchmark {
             samples.append(
                 Sample(
                     programId: proof.programId,
+                    codeRate: proof.codeRate,
                     proofBytes: proof.proofBytes.count,
                     witness: proof.witnessTime,
                     prove: proof.proveTime,

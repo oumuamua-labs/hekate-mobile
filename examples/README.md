@@ -50,9 +50,10 @@ finds the SDK through `ANDROID_HOME`. The app uses the Kotlin package from `kotl
 
 ### In the app
 
-Choose a statement, and for a hash an input size, and tap *Prove and verify*. The app runs three proofs. Each
-one signs a fresh 32-byte challenge with a key made on first use, or expands the challenge into a message of
-the chosen size, then proves and verifies. *Cancel* stops a run. *Share the report* exports the result as text.
+Choose a statement, for a hash an input size, and a code rate, then tap *Prove and verify*. The app runs three
+proofs. Each one signs a fresh 32-byte challenge with a key made on first use, or expands the challenge into a
+message of the chosen size, then proves and verifies. *Cancel* stops a run. *Share the report* exports the
+result as text.
 
 Where the platform cannot sign ML-DSA-65, the app says why when you choose that statement. An iPhone app built
 with Xcode 16 is such a case: its SDK has no ML-DSA.
@@ -104,6 +105,8 @@ the length are public. The message stays hidden. `hekate-keccak` proves the Kecc
 Each time is the best of three runs, with the worst next to it.
 
 - Input is the message size of a hash statement. For a signature statement it reads "a 32-byte challenge".
+- Code rate is the Reed-Solomon rate of the prover's commitment. A lower rate gives the prover a longer codeword
+  to encode and the proof fewer queries at the same 128 bits: 262 at 1/2, 130 at 1/4 and 86 at 1/8.
 - Witness is the time Rust takes to build the execution trace from the signature or the message, before the
   prover starts.
 - Prove is the time inside the prover. Hekate's published prove figures cover this phase alone: compare them
@@ -111,8 +114,8 @@ Each time is the best of three runs, with the worst next to it.
 - Whole call is what your app waits for: the `prove` call with its input checks, both phases and the FFI.
 - Verify is the time inside `HekateVerifier::verify`.
 - Proof is the size of the serialized proof. It differs by a few KiB from run to run.
-- Peak memory is the highest value since launch. iOS reports the physical footprint
-  (`ledger_phys_footprint_peak`) and Android the resident set (`VmHWM`). These are two different measures: do
+- Peak memory is the highest value since launch. iOS reports the physical footprint (`ledger_phys_footprint_peak`) and
+  Android the resident set (`VmHWM`). These are two different measures: do
   not compare one platform's figure with the other's.
 
 The remaining rows name the conditions: where the key lives, the device, the system, the Hekate and prover
@@ -162,6 +165,7 @@ pub fn verify_rsa(
     program_id: String,
     proof_bytes: Vec<u8>,
     modulus: Vec<u8>,
+    code_rate: CodeRate,
 ) -> Result<Duration, VerifyError>
 
 pub fn prove_mldsa(inputs: MlDsaInputs, cancel: Option<Arc<CancelToken>>) -> Result<Proof, ProveError>
@@ -171,27 +175,32 @@ pub fn verify_mldsa(
     proof_bytes: Vec<u8>,
     message: Vec<u8>,
     key_hash: Vec<u8>,
+    code_rate: CodeRate,
 ) -> Result<Duration, VerifyError>
 
 pub fn mldsa_key_hash(public_key: Vec<u8>) -> Vec<u8>
+
+pub fn code_rates() -> Vec<CodeRate>
 ```
 
-A `Proof` carries the program id, the proof bytes, the witness time and the prove time. A verify function
-returns the time the verifier took. Inputs are raw bytes: 256 big-endian bytes for the RSA modulus and
-signature, 1,952 for the ML-DSA-65 public key, 3,309 for its signature and 64 for `tr`.
+A `Proof` carries the program id, the proof bytes, the witness time, the prove time and the code rate it was
+made at. A verify function returns the time the verifier took. Inputs are raw bytes: 256 big-endian bytes for
+the RSA modulus and signature, 1,952 for the ML-DSA-65 public key, 3,309 for its signature and 64 for `tr`. Each
+input record also carries the code rate to prove at, and `code_rates` lists the three hekate accepts: 1/2, 1/4
+and 1/8.
 
-`prove_keccak` and `prove_sha256` take the message. `verify_keccak` and `verify_sha256` take the program id, the
-proof bytes, the digest and the message length.
+`prove_keccak` and `prove_sha256` take a `MessageInputs`, the message and the code rate. `verify_keccak` and
+`verify_sha256` take the program id, the proof bytes, the digest, the message length and the code rate.
 
 Two behaviours to know before you copy this crate:
 
 - The prover does not check a witness. Handed a signature that does not verify, it would return a proof that no
   verifier accepts. The two signature prove functions refuse such a signature with `ProveError.Witness` instead.
-- `HekateVerifier::verify` reports some bad proofs as `Ok(false)` and others as an error, a wrong public input
-  among them. The verify functions turn both into `VerifyError.Rejected` with the verifier's reason.
+- A proof does not carry its code rate. Each verify function takes the rate from its caller, and a proof made at
+  another rate comes back as `VerifyError.Rejected` with the verifier's reason.
 
 The apps verify on the phone with the same crate, which keeps the example self-contained. A deployment verifies
-on a server and pins the program id it audited.
+on a server and pins the program id it audited and the code rate its provers use.
 
 The crate links the constant-time prover. To measure the variable-time one, change `default = ["ct"]` to
 `default = ["public"]` in `prover/Cargo.toml` and build again.
@@ -210,8 +219,8 @@ cargo test --release -p example-prover --lib
 Their RSA vector is a signature the Security framework made on a Mac. Their ML-DSA vector, in `prover/vectors/`,
 is a signature CryptoKit made on a Mac.
 
-Each app has five tests that drive it through its screen. One per statement expects three verified proofs, and
-one taps *Cancel* during a run. The ML-DSA test is skipped where the app cannot sign ML-DSA. Build the
+Each app has five tests that drive it through its screen. One per statement expects three verified proofs and
+the code rate in the report, 1/8 for SHA-256 and 1/2 for the others, and one taps *Cancel* during a run. The ML-DSA test is skipped where the app cannot sign ML-DSA. Build the
 frameworks or the `.aar` first; the Android tests need a device or an emulator attached. The iOS command names a
 simulator: replace `iPhone 17` with one your Xcode has, which `xcrun simctl list devices available` lists.
 
@@ -228,8 +237,5 @@ cd examples/android
 
 ## License
 
-AGPL-3.0-only. See [LICENSE](../LICENSE) and [NOTICE](../NOTICE).
-Commercial licenses are available from Oumuamua Labs <info@oumuamua.dev>.
-
-Linking the proprietary prover shared library into an AGPL work is covered by
-[LICENSE-EXCEPTION](../LICENSE-EXCEPTION), an additional permission under AGPL section 7.
+Licensed under either of Apache License, Version 2.0 [LICENSE-APACHE](../LICENSE-APACHE) or MIT license
+[LICENSE-MIT](../LICENSE-MIT) at your option.

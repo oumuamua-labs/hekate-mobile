@@ -1,6 +1,6 @@
 // SPDX-FileCopyrightText: 2026 Andrei Kochergin <andrei@oumuamua.dev>
 // SPDX-FileCopyrightText: 2026 Oumuamua Labs <info@oumuamua.dev>
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT OR Apache-2.0
 
 package dev.oumuamua.hekate.examples
 
@@ -28,6 +28,7 @@ data class Report(
     private fun rows(): List<Pair<String, String>> = listOf(
         "Statement" to statement.title,
         "Input" to (inputSize?.label ?: "a 32-byte challenge"),
+        "Code rate" to (measurement.samples.firstOrNull()?.codeRate?.label ?: "none"),
         "Witness" to milliseconds(Sample::witness),
         "Prove" to milliseconds(Sample::prove),
         "Whole call" to milliseconds(Sample::wholeCall),

@@ -1,7 +1,8 @@
 // SPDX-FileCopyrightText: 2026 Andrei Kochergin <andrei@oumuamua.dev>
 // SPDX-FileCopyrightText: 2026 Oumuamua Labs <info@oumuamua.dev>
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT OR Apache-2.0
 
+use hekate_core::config::CodeRate;
 use hekate_core::errors;
 use hekate_gadgets::Modexp;
 use hekate_gadgets::chiplets::bignum::modexp::LIMBS32;
@@ -29,6 +30,7 @@ pub struct RsaInputs {
     pub modulus: Vec<u8>,
     pub message: Vec<u8>,
     pub signature: Vec<u8>,
+    pub code_rate: CodeRate,
 }
 
 #[uniffi::export]
@@ -41,9 +43,10 @@ pub fn verify_rsa(
     program_id: String,
     proof_bytes: Vec<u8>,
     modulus: Vec<u8>,
+    code_rate: CodeRate,
 ) -> Result<Duration, VerifyError> {
     guard(VerifyError::Panic, || {
-        verify(&program_id, &proof_bytes, &modulus)
+        verify(&program_id, &proof_bytes, &modulus, code_rate)
     })
 }
 
@@ -89,11 +92,17 @@ fn prove(inputs: RsaInputs, cancel: Option<&CancelToken>) -> Result<Proof, Prove
         &statement.instance(&modulus),
         &witness,
         witness_time,
+        inputs.code_rate,
         cancel,
     )
 }
 
-fn verify(program_id: &str, proof_bytes: &[u8], modulus: &[u8]) -> Result<Duration, VerifyError> {
+fn verify(
+    program_id: &str,
+    proof_bytes: &[u8],
+    modulus: &[u8],
+    code_rate: CodeRate,
+) -> Result<Duration, VerifyError> {
     let modulus =
         limbs(modulus).map_err(|e| VerifyError::InvalidInput(format!("modulus is {e}")))?;
 
@@ -105,6 +114,7 @@ fn verify(program_id: &str, proof_bytes: &[u8], modulus: &[u8]) -> Result<Durati
         statement.program(),
         &statement.instance(&modulus),
         proof_bytes,
+        code_rate,
     )
 }
 
@@ -146,6 +156,7 @@ fn limbs(big_endian: &[u8]) -> Result<[u32; LIMBS32], String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::code_rates;
 
     #[rustfmt::skip]
     const MODULUS: [u8; 256] = [
@@ -198,6 +209,7 @@ mod tests {
             modulus: MODULUS.to_vec(),
             message: MESSAGE.to_vec(),
             signature: SIGNATURE.to_vec(),
+            code_rate: CodeRate::Half,
         }
     }
 
@@ -214,10 +226,25 @@ mod tests {
 
     #[test]
     fn security_framework_signature_proves_and_verifies() {
-        let proof = honest_proof();
+        for code_rate in code_rates() {
+            let at_rate = RsaInputs {
+                code_rate,
+                ..inputs()
+            };
 
-        verify_rsa(proof.program_id, proof.proof_bytes, MODULUS.to_vec())
-            .expect("an honest proof verifies");
+            let proof = prove_rsa(at_rate, None)
+                .unwrap_or_else(|e| panic!("{code_rate:?} does not prove: {e}"));
+
+            assert_eq!(proof.code_rate, code_rate, "the proof names another rate");
+
+            verify_rsa(
+                proof.program_id,
+                proof.proof_bytes,
+                MODULUS.to_vec(),
+                code_rate,
+            )
+            .unwrap_or_else(|e| panic!("{code_rate:?} does not verify: {e}"));
+        }
     }
 
     #[test]
@@ -290,8 +317,23 @@ mod tests {
         let mut other = MODULUS.to_vec();
         other[255] ^= 2;
 
-        let err = verify_rsa(proof.program_id, proof.proof_bytes, other)
+        let err = verify_rsa(proof.program_id, proof.proof_bytes, other, CodeRate::Half)
             .expect_err("the proof is bound to its modulus");
+
+        assert!(matches!(err, VerifyError::Rejected(_)), "{err}");
+    }
+
+    #[test]
+    fn proof_is_rejected_at_another_code_rate() {
+        let proof = honest_proof();
+
+        let err = verify_rsa(
+            proof.program_id,
+            proof.proof_bytes,
+            MODULUS.to_vec(),
+            CodeRate::Eighth,
+        )
+        .expect_err("the proof is bound to its code rate");
 
         assert!(matches!(err, VerifyError::Rejected(_)), "{err}");
     }
@@ -304,8 +346,13 @@ mod tests {
             let mut tampered = proof.proof_bytes.clone();
             tampered[at] ^= 0x01;
 
-            let err = verify_rsa(proof.program_id.clone(), tampered, MODULUS.to_vec())
-                .expect_err("a flipped bit is not accepted");
+            let err = verify_rsa(
+                proof.program_id.clone(),
+                tampered,
+                MODULUS.to_vec(),
+                CodeRate::Half,
+            )
+            .expect_err("a flipped bit is not accepted");
 
             assert!(
                 matches!(err, VerifyError::InvalidInput(_) | VerifyError::Rejected(_)),
@@ -318,8 +365,13 @@ mod tests {
     fn foreign_program_id_is_rejected() {
         let proof = honest_proof();
 
-        let err = verify_rsa("00".repeat(32), proof.proof_bytes, MODULUS.to_vec())
-            .expect_err("the id of another program is rejected");
+        let err = verify_rsa(
+            "00".repeat(32),
+            proof.proof_bytes,
+            MODULUS.to_vec(),
+            CodeRate::Half,
+        )
+        .expect_err("the id of another program is rejected");
 
         assert!(matches!(err, VerifyError::Rejected(_)), "{err}");
     }

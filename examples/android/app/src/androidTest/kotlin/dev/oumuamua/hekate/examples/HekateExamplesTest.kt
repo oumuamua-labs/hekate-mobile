@@ -1,6 +1,6 @@
 // SPDX-FileCopyrightText: 2026 Andrei Kochergin <andrei@oumuamua.dev>
 // SPDX-FileCopyrightText: 2026 Oumuamua Labs <info@oumuamua.dev>
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT OR Apache-2.0
 
 package dev.oumuamua.hekate.examples
 
@@ -41,7 +41,7 @@ class HekateExamplesTest {
 
     @Test
     fun rsaSignatureMadeOnDeviceProvesAndVerifies() {
-        runAndExpectThreeVerifiedProofs(reportName = "rsa")
+        runAndExpectThreeVerifiedProofs(codeRate = "1/2", reportName = "rsa")
     }
 
     @Test
@@ -52,27 +52,23 @@ class HekateExamplesTest {
 
         assumeTrue(view("status").text.orEmpty(), run.isEnabled)
 
-        runAndExpectThreeVerifiedProofs(reportName = "ml-dsa")
+        runAndExpectThreeVerifiedProofs(codeRate = "1/2", reportName = "ml-dsa")
     }
 
     @Test
     fun keccakPreimageProvesAndVerifies() {
         view("statement_keccak").click()
 
-        runAndExpectThreeVerifiedProofs(reportName = "keccak")
+        runAndExpectThreeVerifiedProofs(codeRate = "1/2", reportName = "keccak")
     }
 
     @Test
-    fun sha256PreimageOfChosenSizeProvesAndVerifies() {
+    fun sha256PreimageOfChosenSizeAndRateProvesAndVerifies() {
         view("statement_sha256").click()
-        view("input_size").click()
+        choose("input_size", "256 B")
+        choose("code_rate", "1/8")
 
-        val size = device.wait(Until.findObject(By.text("256 B")), 10_000)
-
-        assertNotNull("the size list has no 256 B", size)
-        size.click()
-
-        runAndExpectThreeVerifiedProofs(reportName = "sha256")
+        runAndExpectThreeVerifiedProofs(codeRate = "1/8", reportName = "sha256")
 
         assertTrue(
             "the report does not name the chosen size",
@@ -91,16 +87,33 @@ class HekateExamplesTest {
         )
     }
 
-    private fun runAndExpectThreeVerifiedProofs(reportName: String) {
+    private fun runAndExpectThreeVerifiedProofs(codeRate: String, reportName: String) {
         view("run").click()
 
-        val share = device.wait(Until.findObject(By.res(app, "share")), 180_000)
-        val status = view("status").text
+        val verified = device.wait(
+            Until.hasObject(By.res(app, "status").text("3 of 3 proofs verified")),
+            180_000,
+        )
 
-        assertNotNull("no report within 180 seconds, status: $status", share)
-        assertEquals("3 of 3 proofs verified", status)
+        assertTrue("no verdict within 180 seconds, status: ${view("status").text}", verified)
 
-        keep(view("report").text, reportName)
+        val report = view("report").text
+
+        assertTrue(
+            "the report does not name code rate $codeRate",
+            report.contains("Code rate: $codeRate"),
+        )
+
+        keep(report, reportName)
+    }
+
+    private fun choose(spinner: String, item: String) {
+        view(spinner).click()
+
+        val option = device.wait(Until.findObject(By.text(item)), 10_000)
+
+        assertNotNull("the $spinner list has no $item", option)
+        option.click()
     }
 
     private fun keep(report: String, name: String) {

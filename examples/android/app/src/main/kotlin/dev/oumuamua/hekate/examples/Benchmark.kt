@@ -1,6 +1,6 @@
 // SPDX-FileCopyrightText: 2026 Andrei Kochergin <andrei@oumuamua.dev>
 // SPDX-FileCopyrightText: 2026 Oumuamua Labs <info@oumuamua.dev>
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT OR Apache-2.0
 
 package dev.oumuamua.hekate.examples
 
@@ -9,9 +9,11 @@ import java.security.SecureRandom
 import java.time.Duration
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import uniffi.example_prover.CodeRate
 
 data class Sample(
     val programId: String,
+    val codeRate: CodeRate,
     val proofBytes: Int,
     val witness: Duration,
     val prove: Duration,
@@ -29,14 +31,21 @@ object Benchmark {
     suspend fun measure(
         statement: Statement,
         inputSize: InputSize?,
+        codeRate: CodeRate,
         onRun: (Int) -> Unit,
     ): Measurement =
         withContext(Dispatchers.Default) {
             when (statement) {
-                Statement.RSA -> measure(RsaSession(), onRun)
-                Statement.ML_DSA -> measure(MlDsaSession(), onRun)
-                Statement.KECCAK -> measure(KeccakSession(messageBytes(statement, inputSize)), onRun)
-                Statement.SHA256 -> measure(Sha256Session(messageBytes(statement, inputSize)), onRun)
+                Statement.RSA -> measure(RsaSession(codeRate), onRun)
+                Statement.ML_DSA -> measure(MlDsaSession(codeRate), onRun)
+                Statement.KECCAK -> measure(
+                    KeccakSession(messageBytes(statement, inputSize), codeRate),
+                    onRun,
+                )
+                Statement.SHA256 -> measure(
+                    Sha256Session(messageBytes(statement, inputSize), codeRate),
+                    onRun,
+                )
             }
         }
 
@@ -65,6 +74,7 @@ object Benchmark {
 
             Sample(
                 programId = proof.programId,
+                codeRate = proof.codeRate,
                 proofBytes = proof.proofBytes.size,
                 witness = proof.witnessTime,
                 prove = proof.proveTime,

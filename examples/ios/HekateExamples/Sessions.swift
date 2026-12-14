@@ -1,6 +1,6 @@
 // SPDX-FileCopyrightText: 2026 Andrei Kochergin <andrei@oumuamua.dev>
 // SPDX-FileCopyrightText: 2026 Oumuamua Labs <info@oumuamua.dev>
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT OR Apache-2.0
 
 import CryptoKit
 import Foundation
@@ -39,9 +39,10 @@ struct KeccakSession: StatementSession {
 
     let keyStorage = "none, the witness is a message"
     let messageBytes: Int
+    let codeRate: CodeRate
 
-    func inputs(for challenge: Data) -> Data {
-        Message.expand(challenge, to: messageBytes)
+    func inputs(for challenge: Data) -> MessageInputs {
+        MessageInputs(message: Message.expand(challenge, to: messageBytes), codeRate: codeRate)
     }
 
     func verify(_ proof: Proof, challenge: Data) throws -> TimeInterval {
@@ -49,7 +50,8 @@ struct KeccakSession: StatementSession {
             programId: proof.programId,
             proofBytes: proof.proofBytes,
             digest: keccak256(message: Message.expand(challenge, to: messageBytes)),
-            messageBytes: UInt64(messageBytes)
+            messageBytes: UInt64(messageBytes),
+            codeRate: codeRate
         )
     }
 }
@@ -59,9 +61,10 @@ struct Sha256Session: StatementSession {
 
     let keyStorage = "none, the witness is a message"
     let messageBytes: Int
+    let codeRate: CodeRate
 
-    func inputs(for challenge: Data) -> Data {
-        Message.expand(challenge, to: messageBytes)
+    func inputs(for challenge: Data) -> MessageInputs {
+        MessageInputs(message: Message.expand(challenge, to: messageBytes), codeRate: codeRate)
     }
 
     func verify(_ proof: Proof, challenge: Data) throws -> TimeInterval {
@@ -69,7 +72,8 @@ struct Sha256Session: StatementSession {
             programId: proof.programId,
             proofBytes: proof.proofBytes,
             digest: Data(SHA256.hash(data: Message.expand(challenge, to: messageBytes))),
-            messageBytes: UInt64(messageBytes)
+            messageBytes: UInt64(messageBytes),
+            codeRate: codeRate
         )
     }
 }
@@ -79,10 +83,12 @@ struct RsaSession: StatementSession {
 
     let keyStorage = "Keychain"
 
+    private let codeRate: CodeRate
     private let key: SecKey
     private let modulus: Data
 
-    init() throws {
+    init(codeRate: CodeRate) throws {
+        self.codeRate = codeRate
         key = try RsaSigner.loadOrCreateKey()
         modulus = try RsaSigner.modulus(of: key)
     }
@@ -91,12 +97,18 @@ struct RsaSession: StatementSession {
         RsaInputs(
             modulus: modulus,
             message: challenge,
-            signature: try RsaSigner.sign(challenge, with: key)
+            signature: try RsaSigner.sign(challenge, with: key),
+            codeRate: codeRate
         )
     }
 
     func verify(_ proof: Proof, challenge: Data) throws -> TimeInterval {
-        try verifyRsa(programId: proof.programId, proofBytes: proof.proofBytes, modulus: modulus)
+        try verifyRsa(
+            programId: proof.programId,
+            proofBytes: proof.proofBytes,
+            modulus: modulus,
+            codeRate: codeRate
+        )
     }
 }
 
@@ -107,11 +119,13 @@ struct MlDsaSession: StatementSession {
 
     let keyStorage: String
 
+    private let codeRate: CodeRate
     private let key: MlDsaKey
     private let publicKey: Data
     private let keyHash: Data
 
-    init() throws {
+    init(codeRate: CodeRate) throws {
+        self.codeRate = codeRate
         key = try MlDsaKey.loadOrCreate()
         publicKey = key.publicKey
         keyHash = mldsaKeyHash(publicKey: publicKey)
@@ -119,7 +133,12 @@ struct MlDsaSession: StatementSession {
     }
 
     func inputs(for challenge: Data) throws -> MlDsaInputs {
-        MlDsaInputs(publicKey: publicKey, message: challenge, signature: try key.sign(challenge))
+        MlDsaInputs(
+            publicKey: publicKey,
+            message: challenge,
+            signature: try key.sign(challenge),
+            codeRate: codeRate
+        )
     }
 
     func verify(_ proof: Proof, challenge: Data) throws -> TimeInterval {
@@ -127,7 +146,8 @@ struct MlDsaSession: StatementSession {
             programId: proof.programId,
             proofBytes: proof.proofBytes,
             message: challenge,
-            keyHash: keyHash
+            keyHash: keyHash,
+            codeRate: codeRate
         )
     }
 }

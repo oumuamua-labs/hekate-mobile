@@ -1,6 +1,6 @@
 // SPDX-FileCopyrightText: 2026 Andrei Kochergin <andrei@oumuamua.dev>
 // SPDX-FileCopyrightText: 2026 Oumuamua Labs <info@oumuamua.dev>
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT OR Apache-2.0
 
 package dev.oumuamua.hekate.examples
 
@@ -25,6 +25,8 @@ import java.security.Signature
 import java.security.interfaces.RSAPublicKey
 import java.security.spec.RSAKeyGenParameterSpec
 import java.time.Duration
+import uniffi.example_prover.CodeRate
+import uniffi.example_prover.MessageInputs
 import uniffi.example_prover.MlDsaInputs
 import uniffi.example_prover.Proof
 import uniffi.example_prover.RsaInputs
@@ -79,11 +81,15 @@ interface StatementSession<Inputs> {
     fun verify(proof: Proof, challenge: ByteArray): Duration
 }
 
-class KeccakSession(private val messageBytes: Int) : StatementSession<ByteArray> {
+class KeccakSession(
+    private val messageBytes: Int,
+    private val codeRate: CodeRate,
+) : StatementSession<MessageInputs> {
     override val prover = KeccakProver
     override val keyStorage = "none, the witness is a message"
 
-    override fun inputs(challenge: ByteArray): ByteArray = Message.expand(challenge, messageBytes)
+    override fun inputs(challenge: ByteArray): MessageInputs =
+        MessageInputs(message = Message.expand(challenge, messageBytes), codeRate = codeRate)
 
     override fun verify(proof: Proof, challenge: ByteArray): Duration =
         verifyKeccak(
@@ -91,14 +97,19 @@ class KeccakSession(private val messageBytes: Int) : StatementSession<ByteArray>
             proof.proofBytes,
             keccak256(Message.expand(challenge, messageBytes)),
             messageBytes.toULong(),
+            codeRate,
         )
 }
 
-class Sha256Session(private val messageBytes: Int) : StatementSession<ByteArray> {
+class Sha256Session(
+    private val messageBytes: Int,
+    private val codeRate: CodeRate,
+) : StatementSession<MessageInputs> {
     override val prover = Sha256Prover
     override val keyStorage = "none, the witness is a message"
 
-    override fun inputs(challenge: ByteArray): ByteArray = Message.expand(challenge, messageBytes)
+    override fun inputs(challenge: ByteArray): MessageInputs =
+        MessageInputs(message = Message.expand(challenge, messageBytes), codeRate = codeRate)
 
     override fun verify(proof: Proof, challenge: ByteArray): Duration =
         verifySha256(
@@ -106,10 +117,11 @@ class Sha256Session(private val messageBytes: Int) : StatementSession<ByteArray>
             proof.proofBytes,
             Message.sha256(Message.expand(challenge, messageBytes)),
             messageBytes.toULong(),
+            codeRate,
         )
 }
 
-class RsaSession : StatementSession<RsaInputs> {
+class RsaSession(private val codeRate: CodeRate) : StatementSession<RsaInputs> {
     override val prover = RsaProver
     override val keyStorage: String
 
@@ -137,11 +149,16 @@ class RsaSession : StatementSession<RsaInputs> {
             sign()
         }
 
-        return RsaInputs(modulus = modulus, message = challenge, signature = signature)
+        return RsaInputs(
+            modulus = modulus,
+            message = challenge,
+            signature = signature,
+            codeRate = codeRate,
+        )
     }
 
     override fun verify(proof: Proof, challenge: ByteArray): Duration =
-        verifyRsa(proof.programId, proof.proofBytes, modulus)
+        verifyRsa(proof.programId, proof.proofBytes, modulus, codeRate)
 
     private fun generate(): KeyPair {
         val spec = KeyGenParameterSpec.Builder(ALIAS, KeyProperties.PURPOSE_SIGN)
@@ -170,7 +187,7 @@ class RsaSession : StatementSession<RsaInputs> {
     }
 }
 
-class MlDsaSession : StatementSession<MlDsaInputs> {
+class MlDsaSession(private val codeRate: CodeRate) : StatementSession<MlDsaInputs> {
     override val prover = MlDsaProver
     override val keyStorage: String
 
@@ -200,11 +217,16 @@ class MlDsaSession : StatementSession<MlDsaInputs> {
             sign()
         }
 
-        return MlDsaInputs(publicKey = publicKey, message = challenge, signature = signature)
+        return MlDsaInputs(
+            publicKey = publicKey,
+            message = challenge,
+            signature = signature,
+            codeRate = codeRate,
+        )
     }
 
     override fun verify(proof: Proof, challenge: ByteArray): Duration =
-        verifyMldsa(proof.programId, proof.proofBytes, challenge, keyHash)
+        verifyMldsa(proof.programId, proof.proofBytes, challenge, keyHash, codeRate)
 
     private fun generateInKeystore(): KeyPair? {
         val spec = KeyGenParameterSpec.Builder(ALIAS, KeyProperties.PURPOSE_SIGN).build()
