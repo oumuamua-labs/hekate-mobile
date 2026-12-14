@@ -1,6 +1,6 @@
 // SPDX-FileCopyrightText: 2026 Andrei Kochergin <andrei@oumuamua.dev>
 // SPDX-FileCopyrightText: 2026 Oumuamua Labs <info@oumuamua.dev>
-// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-License-Identifier: MIT OR Apache-2.0
 
 plugins {
     kotlin("jvm")
@@ -8,7 +8,7 @@ plugins {
 }
 
 group = "dev.oumuamua.hekate"
-version = "0.4.0"
+version = "0.5.0"
 
 kotlin {
     jvmToolchain(17)
@@ -40,8 +40,12 @@ publishing {
                 description.set("Async + cancellation wrappers for UniFFI-generated Hekate prover bindings.")
                 licenses {
                     license {
-                        name.set("AGPL-3.0-only")
-                        url.set("https://www.gnu.org/licenses/agpl-3.0.txt")
+                        name.set("MIT")
+                        url.set("https://opensource.org/licenses/MIT")
+                    }
+                    license {
+                        name.set("Apache-2.0")
+                        url.set("https://www.apache.org/licenses/LICENSE-2.0")
                     }
                 }
             }

@@ -35,11 +35,11 @@ dependencyResolutionManagement {
 
 // app/build.gradle.kts
 dependencies {
-    implementation("dev.oumuamua.hekate:hekate:0.4.0")
+    implementation("dev.oumuamua.hekate:hekate:0.5.0")
 }
 ```
 
-`0.4.0` is the `version` in `kotlin/lib/build.gradle.kts`.
+`0.5.0` is the `version` in `kotlin/lib/build.gradle.kts`.
 
 ---
 
@@ -115,8 +115,5 @@ because the template catches it before it crosses into Kotlin.
 
 ## License
 
-AGPL-3.0-only. See [LICENSE](../LICENSE) and [NOTICE](../NOTICE).
-Commercial licenses are available from Oumuamua Labs <info@oumuamua.dev>.
-
-Linking the proprietary prover shared library into an AGPL work is covered by
-[LICENSE-EXCEPTION](../LICENSE-EXCEPTION), an additional permission under AGPL section 7.
+Licensed under either of Apache License, Version 2.0 [LICENSE-APACHE](../LICENSE-APACHE) or MIT license
+[LICENSE-MIT](../LICENSE-MIT) at your option.

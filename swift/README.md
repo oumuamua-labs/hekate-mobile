@@ -17,7 +17,7 @@ reaches the Rust prover. Requires iOS 16 or macOS 13.
 
 ```swift
 dependencies: [
-    .package(url: "https://github.com/oumuamua-labs/hekate-mobile.git", from: "0.4.0"),
+    .package(url: "https://github.com/oumuamua-labs/hekate-mobile.git", from: "0.5.0"),
 ],
 targets: [
     .target(
@@ -100,8 +100,5 @@ Rust arrives as `ProveError.Panic` because the template catches it before it cro
 
 ## License
 
-AGPL-3.0-only. See [LICENSE](../LICENSE) and [NOTICE](../NOTICE).
-Commercial licenses are available from Oumuamua Labs <info@oumuamua.dev>.
-
-Linking the proprietary prover shared library into an AGPL work is covered by
-[LICENSE-EXCEPTION](../LICENSE-EXCEPTION), an additional permission under AGPL section 7.
+Licensed under either of Apache License, Version 2.0 [LICENSE-APACHE](../LICENSE-APACHE) or MIT license
+[LICENSE-MIT](../LICENSE-MIT) at your option.
